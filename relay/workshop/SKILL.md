@@ -26,4 +26,4 @@ For an existing multi-dispatch project, ask Captain to verify its project row an
 `bash ~/.openclaw/scripts/workshop-submit.sh "<child task>" <agent> routine "<context>" <host_op> direct "<blocked_by or empty>" "<timeout_s or empty>" <project_id>`
 Positions match workshop-submit.sh: task, agent, urgency, context, host_op, routing_mode, blocked_by, timeout_s, project_id. Dependency and host-op approval rules still apply.
 
-Current role/approval boundaries: `mem_get_node {"actor":"relay","node_id":"policy:mcp-roles-liaison-front-desk-captain-admin-20261111"}` and `policy:mcp-roles-liaison-front-desk-captain-admin-20261111`. Missing visibility means UNKNOWN, never a bypass. This documentation corrects the old direct-SQL plus spawn flow; it does not install any new routing or prove end-to-end delivery.
+Current role/approval boundaries: `mem_get_node {"actor":"relay","node_id":"policy:mcp-roles-liaison-front-desk-captain-admin-20261111"}`. Missing visibility means UNKNOWN, never a bypass. This documentation corrects the old direct-SQL plus spawn flow; it does not install any new routing or prove end-to-end delivery.
