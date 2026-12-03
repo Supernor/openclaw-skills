@@ -34,6 +34,31 @@ act() {
   fi
 }
 
+# [2026-12-02 deferred #2809] Guarded replacement for blanket `docker container prune -f`.
+# A blanket prune destroyed the deliberately-stopped gateway container during a maintenance window (scar pressure-relief-prunes-stopped-gateway-in-maintenance-20261202).
+# (1) maintenance hold => skip entirely. Uses gate `status` (exit 0 = ON), NOT `check`: `check` on an EXPIRED flag writes the once-only alert marker and would swallow stability-monitor's alert.
+# (2) never remove exited/created containers named ^(openclaw-|knownself); remove the rest one by one.
+PROTECT_CONTAINER_RE='^(openclaw-|knownself)'
+prune_stopped_containers() {
+  local gate_out
+  gate_out=$(python3 /root/.openclaw/scripts/maintenance-gate.py status 2>&1) && {
+    act "Docker: pruning stopped containers — skipped: maintenance hold ($gate_out)"
+    return 0
+  }
+  local cid cname
+  docker ps -a --filter status=exited --filter status=created --format '{{.ID}} {{.Names}}' 2>/dev/null | while read -r cid cname; do
+    [ -z "$cid" ] && continue
+    if [[ "$cname" =~ $PROTECT_CONTAINER_RE ]]; then
+      act "Docker: keeping protected stopped container $cname ($cid)"
+      continue
+    fi
+    act "Docker: removing stopped container $cname ($cid)"
+    if [ "$DRY_RUN" != "--dry-run" ]; then
+      docker rm "$cid" >/dev/null 2>&1 || true
+    fi
+  done
+}
+
 # Cooldown check — don't thrash relief every 5 min cron cycle
 if [ -f "$COOLDOWN_FILE" ] && [ "$DRY_RUN" != "--dry-run" ]; then
   LAST_RUN=$(stat -c %Y "$COOLDOWN_FILE" 2>/dev/null) || LAST_RUN=0
@@ -114,8 +139,8 @@ if [ "$MODE" = "memory" ] && [ "$TIER" -ge 2 ]; then
 
   # Docker: prune stopped containers and dangling images
   act "Docker prune (stopped containers + dangling images)"
+  prune_stopped_containers
   if [ "$DRY_RUN" != "--dry-run" ]; then
-    docker container prune -f >/dev/null 2>&1
     docker image prune -f >/dev/null 2>&1
   fi
   FREED_DESC="${FREED_DESC}docker-prune "
@@ -260,10 +285,7 @@ if [ "$MODE" = "disk" ]; then
   # Disk Tier 2 (>85%): Docker cleanup
   if [ "$TIER" -ge 2 ]; then
     # Prune stopped containers
-    act "Docker: pruning stopped containers"
-    if [ "$DRY_RUN" != "--dry-run" ]; then
-      docker container prune -f >/dev/null 2>&1
-    fi
+    prune_stopped_containers
 
     # Prune dangling images
     act "Docker: pruning dangling images"
