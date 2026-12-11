@@ -41,11 +41,15 @@ telegram_direct() {
 kv_set() { sqlite3 "$OPS_DB" "INSERT OR REPLACE INTO kv (key,value,updated_at) VALUES ('$1','$2',strftime('%Y-%m-%dT%H:%M:%SZ','now'));" 2>>"$LOG" || true; }
 
 cd "$REPO" || { log "repo missing"; exit 1; }
-git fetch origin --tags -q 2>/dev/null || log "fetch had warnings (continuing)"
+# [disk-fix 2026-12-10, #2847/scar ...-999] ls-remote reads tag NAMES only (zero objects).
+# The old daily `git fetch --tags` added a 0.4-0.6 GB pack per day and a failed run left a
+# 6.6 GB temp pack that filled the disk on 2026-12-10. Tag vX.Y.Z == package.json version X.Y.Z.
+REMOTE_TAGS=$(timeout 60 git ls-remote --tags --refs origin 'v*' 2>/dev/null | sed 's#.*refs/tags/##') || true
+[ -z "$REMOTE_TAGS" ] && { log "ls-remote returned no tags (network?) - skipping this run"; exit 0; }
 
-NEWEST_TAG=$(git tag -l 'v*' --sort=-creatordate | grep -vE 'alpha|beta|rc' | head -1)
+NEWEST_TAG=$(printf '%s\n' "$REMOTE_TAGS" | grep -vE 'alpha|beta|rc' | sort -V | tail -1)
 [ -z "$NEWEST_TAG" ] && { log "no stable tag found"; exit 0; }
-STABLE_VER=$(git show "$NEWEST_TAG:package.json" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])" 2>/dev/null || echo "0")
+STABLE_VER="${NEWEST_TAG#v}"
 CUR_VER=$(python3 -c "import json;print(json.load(open('package.json'))['version'])" 2>/dev/null || echo "0")
 LAST=$(python3 -c "import json;print(json.load(open('$STATE_FILE')).get('last_alerted',''))" 2>/dev/null || echo "")
 

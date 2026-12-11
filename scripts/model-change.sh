@@ -18,6 +18,8 @@
 set -eo pipefail
 
 CONFIG="/root/.openclaw/openclaw.json"
+# #2933: normalised agent array: .agents.entries (object keyed by id, OpenClaw 11.3+) else legacy .agents.list
+JQ_AGENTS='(if ((.agents.entries|type)=="object" and (.agents.entries|length)>0) then [.agents.entries|to_entries[]|{id:.key}+.value] else (.agents.list // []) end)'
 BACKUP_DIR="/root/.openclaw/config-backups"
 COMPOSE_DIR="/root/openclaw"
 LOGFILE="/root/.openclaw/logs/model-change.log"
@@ -33,17 +35,17 @@ cmd_preview() {
 
   if [ -z "$agent_id" ] || [ -z "$new_model" ]; then
     echo "Usage: model-change.sh preview <agent-id> <new-model-string>"
-    echo "Agent IDs: $(jq -r '.agents.list[].id' "$CONFIG" 2>/dev/null | paste -sd', ')"
+    echo "Agent IDs: $(jq -r "${JQ_AGENTS}"'[].id' "$CONFIG" 2>/dev/null | paste -sd', ')"
     exit 1
   fi
 
   local current_primary current_fallbacks
-  current_primary=$(jq -r --arg id "$agent_id" '.agents.list[] | select(.id == $id) | .model.primary // "(not set)"' "$CONFIG" 2>/dev/null)
-  current_fallbacks=$(jq -r --arg id "$agent_id" '.agents.list[] | select(.id == $id) | .model.fallbacks // [] | join(", ")' "$CONFIG" 2>/dev/null)
+  current_primary=$(jq -r --arg id "$agent_id" "${JQ_AGENTS}"'[] | select(.id == $id) | .model.primary // "(not set)"' "$CONFIG" 2>/dev/null)
+  current_fallbacks=$(jq -r --arg id "$agent_id" "${JQ_AGENTS}"'[] | select(.id == $id) | .model.fallbacks // [] | join(", ")' "$CONFIG" 2>/dev/null)
 
   if [ -z "$current_primary" ]; then
     echo "Agent '$agent_id' not found."
-    echo "Available: $(jq -r '.agents.list[].id' "$CONFIG" 2>/dev/null | paste -sd', ')"
+    echo "Available: $(jq -r "${JQ_AGENTS}"'[].id' "$CONFIG" 2>/dev/null | paste -sd', ')"
     exit 1
   fi
 
@@ -82,7 +84,7 @@ cmd_apply() {
   fi
 
   local current
-  current=$(jq -r --arg id "$agent_id" '.agents.list[] | select(.id == $id) | .model.primary // "(not set)"' "$CONFIG" 2>/dev/null)
+  current=$(jq -r --arg id "$agent_id" "${JQ_AGENTS}"'[] | select(.id == $id) | .model.primary // "(not set)"' "$CONFIG" 2>/dev/null)
 
   if [ -z "$current" ]; then
     log "ABORT: Agent '$agent_id' not found in config."
@@ -118,9 +120,15 @@ ROLLBACK
 
   # Step 3: Apply the change
   local tmpfile="${CONFIG}.tmp.$$"
-  jq --arg id "$agent_id" --arg model "$new_model" \
-    '(.agents.list[] | select(.id == $id) | .model.primary) = $model' \
-    "$CONFIG" > "$tmpfile"
+  if jq -e '(.agents.entries|type)=="object" and (.agents.entries|length)>0' "$CONFIG" >/dev/null 2>&1; then
+    jq --arg id "$agent_id" --arg model "$new_model" \
+      '.agents.entries[$id].model.primary = $model' \
+      "$CONFIG" > "$tmpfile"
+  else
+    jq --arg id "$agent_id" --arg model "$new_model" \
+      '(.agents.list[] | select(.id == $id) | .model.primary) = $model' \
+      "$CONFIG" > "$tmpfile"
+  fi
 
   if ! jq '.' "$tmpfile" > /dev/null 2>&1; then
     log "ABORT: jq produced invalid JSON. Rolling back."

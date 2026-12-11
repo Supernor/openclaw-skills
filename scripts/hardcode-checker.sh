@@ -12,7 +12,7 @@ log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $1" | tee -a "$LOG"; }
 log "Hardcode checker starting"
 
 # 1. Dynamic agent list (source of truth)
-LIVE_AGENTS=$(docker compose -f /root/openclaw/docker-compose.yml exec -T openclaw-gateway cat /home/node/.openclaw/openclaw.json 2>/dev/null | python3 -c "import sys,json; print(' '.join(a['id'] for a in json.load(sys.stdin).get('agents',{}).get('list',[])))" 2>/dev/null || echo "")
+LIVE_AGENTS=$(docker compose -f /root/openclaw/docker-compose.yml exec -T openclaw-gateway cat /home/node/.openclaw/openclaw.json 2>/dev/null | python3 -c "import sys,json; print(' '.join(a['id'] for a in (lambda ag: [dict(v,id=k) for k,v in ag.get('entries',{}).items()] or ag.get('list',[]))(json.load(sys.stdin).get('agents',{}))))" 2>/dev/null || echo "")
 LIVE_COUNT=$(echo "$LIVE_AGENTS" | wc -w)
 log "Live agents ($LIVE_COUNT): $LIVE_AGENTS"
 

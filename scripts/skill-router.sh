@@ -27,7 +27,15 @@ _ensure_roster() {
   local roster="${BASE}/agent-roster.json"
   if [ ! -f "$roster" ] || [ "${BASE}/openclaw.json" -nt "$roster" ]; then
     if [ -f "${BASE}/openclaw.json" ]; then
-      jq '.agents.list | map({id: .id, name: .name})' "${BASE}/openclaw.json" > "$roster" 2>/dev/null || true
+      # #2933: agents live in .agents.entries (object keyed by id) since OpenClaw 11.3; fall back to .agents.list.
+      # Temp file + non-empty-array check so a failed jq never truncates a good roster.
+      local tmp="${roster}.tmp.$$"
+      if jq '(if ((.agents.entries|type)=="object" and (.agents.entries|length)>0) then [.agents.entries|to_entries[]|{id:.key}+.value] else (.agents.list // []) end) | map({id: .id, name: .name})' "${BASE}/openclaw.json" > "$tmp" 2>/dev/null \
+         && jq -e 'type=="array" and length>0' "$tmp" >/dev/null 2>&1; then
+        mv "$tmp" "$roster"
+      else
+        rm -f "$tmp"
+      fi
     fi
   fi
 }
@@ -220,7 +228,15 @@ JQEOF
       exit 1
     fi
     ROSTER="${BASE}/agent-roster.json"
-    jq '.agents.list | map({id: .id, name: .name})' "${BASE}/openclaw.json" > "$ROSTER"
+    # #2933: entries-first, list fallback; temp file + non-empty check so a bad read never truncates the roster.
+    TMP_ROSTER="${ROSTER}.tmp.$$"
+    if ! jq '(if ((.agents.entries|type)=="object" and (.agents.entries|length)>0) then [.agents.entries|to_entries[]|{id:.key}+.value] else (.agents.list // []) end) | map({id: .id, name: .name})' "${BASE}/openclaw.json" > "$TMP_ROSTER" \
+       || ! jq -e 'type=="array" and length>0' "$TMP_ROSTER" >/dev/null 2>&1; then
+      rm -f "$TMP_ROSTER"
+      echo '{"error":"no agents found in .agents.entries or .agents.list; roster left unchanged"}' >&2
+      exit 1
+    fi
+    mv "$TMP_ROSTER" "$ROSTER"
     COUNT=$(jq 'length' "$ROSTER")
     echo "{\"status\":\"ok\",\"agents\":$COUNT,\"roster\":\"$ROSTER\"}"
     ;;

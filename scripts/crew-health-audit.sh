@@ -13,7 +13,8 @@ echo "=== CREW HEALTH AUDIT — $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
 # 1. Agent inventory
 echo ""
 echo "--- AGENTS ---"
-jq -r '.agents.list[] | "\(.id) | \(.name) | \(.model.primary)"' "$CONFIG"
+# #2933b: entries (object keyed by id, OpenClaw 11.3+) first, legacy .agents.list fallback
+jq -r '(if ((.agents.entries|type)=="object" and (.agents.entries|length)>0) then [.agents.entries|to_entries[]|{id:.key}+.value] else (.agents.list // []) end)[] | "\(.id) | \(.name) | \(.model.primary)"' "$CONFIG"
 
 # 2. Skill counts per workspace
 echo ""

@@ -85,7 +85,9 @@ for path in sys.argv[1:]:
     if isinstance(data, list):
         print(len(data))
         raise SystemExit
-    agents = data.get("agents", {}).get("list") if isinstance(data, dict) else None
+    _ag = data.get("agents", {}) if isinstance(data, dict) else {}
+    # #2933: entries (object keyed by id) first, legacy list fallback
+    agents = list(_ag["entries"].items()) if isinstance(_ag.get("entries"), dict) and _ag["entries"] else _ag.get("list")
     if isinstance(agents, list):
         print(len(agents))
         raise SystemExit
@@ -334,7 +336,7 @@ python3 -c "
 import json
 cfg=json.load(open('$OPENCLAW_JSON'))
 cdx=mst=oth=0
-for a in cfg['agents']['list']:
+for a in ([dict(v,id=k) for k,v in cfg['agents'].get('entries',{}).items()] or cfg['agents'].get('list',[])):
     m=a.get('model',{})
     p=m.get('primary','?') if isinstance(m,dict) else m
     if 'codex' in p: cdx+=1
