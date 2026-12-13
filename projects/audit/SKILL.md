@@ -1,3 +1,7 @@
+---
+name: audit
+description: Apply Phase 2 governance checks for risk containment, shadow context security, ratio-based seasoning, and concurrency when auditing tasks.
+---
 # AUDIT: Phase 2 Governance Checks
 
 Purpose

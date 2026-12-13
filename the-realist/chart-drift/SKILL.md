@@ -1,3 +1,7 @@
+---
+name: chart-drift
+description: Compare chart claims with current system state and flag stale or incorrect entries when checking a topic for chart drift.
+---
 # chart-drift
 
 ## Trigger

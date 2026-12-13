@@ -1,3 +1,7 @@
+---
+name: truth-audit
+description: Compare claims with actual system state, score accuracy, and log failures when running a truth audit for a category or the full system.
+---
 # truth-audit
 
 ## Trigger

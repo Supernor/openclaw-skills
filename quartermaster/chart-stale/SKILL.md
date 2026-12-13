@@ -3,6 +3,7 @@ name: chart-stale
 version: 1.0.0
 author: spec-quartermaster
 scope: ↨ system
+description: Identify, analyze, and chart entries with missing verification or verification older than 14 days when monitoring Chartroom hygiene.
 ---
 
 # Chart-Stale Skill

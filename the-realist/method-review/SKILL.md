@@ -1,3 +1,7 @@
+---
+name: method-review
+description: Audit recent work for routing, token, delegation, tool, and parallelism inefficiencies when a focused or full method review is requested.
+---
 # method-review
 
 ## Trigger

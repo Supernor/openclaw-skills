@@ -1,3 +1,7 @@
+---
+name: intent-coverage
+description: Audit fleet intent alignment to find blind intents, orphan intents, and coverage gaps when reviewing intent coverage.
+---
 # intent-coverage
 
 ## Trigger

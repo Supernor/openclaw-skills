@@ -3,6 +3,7 @@ name: workspace-freshness
 version: 1.0.0
 author: spec-quartermaster
 scope: ↨ system
+description: Detect stale workspace files, broken symlinks, and missing required files when checking agent workspaces against live configurations and documentation.
 ---
 
 # Workspace Freshness Skill

@@ -1,3 +1,7 @@
+---
+name: pre-dispatch-check
+description: Verify chart context was searched and prepare a context package before dispatching work to an agent or engine.
+---
 # pre-dispatch-check
 
 ## Trigger
