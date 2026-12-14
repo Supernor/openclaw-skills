@@ -50,14 +50,15 @@ for TID in $TASK_IDS; do
     FIRST=$(sqlite3 "$OPS_DB" "SELECT summary FROM task_steps WHERE task_id=${TID} ORDER BY step_index ASC LIMIT 1" | tr "'" "_" | head -c 200)
     LAST=$(sqlite3 "$OPS_DB" "SELECT summary FROM task_steps WHERE task_id=${TID} ORDER BY step_index DESC LIMIT 1" | tr "'" "_" | head -c 200)
 
-    # Delete old steps (keep any that are within retention window)
-    sqlite3 "$OPS_DB" "DELETE FROM task_steps WHERE task_id=${TID} AND created_at < strftime('%Y-%m-%dT%H:%M:%SZ','now', '-${DAYS} days')"
-
-    # Insert compact summary row
-    sqlite3 "$OPS_DB" "
-        INSERT INTO task_steps (task_id, step_index, step_type, tool_name, summary, detail, tokens_used, duration_ms, status)
-        VALUES (${TID}, 0, 'compact', 'archival', 'Compacted ${TOTAL_STEPS} steps (${DAYS}d+ old)', 'First: ${FIRST} | Last: ${LAST}', ${TOTAL_TOKENS}, ${TOTAL_DURATION}, 'completed')
-    "
+    # Atomically replace old steps with their compact summary.
+    sqlite3 -bail "$OPS_DB" <<SQL
+.timeout 10000
+BEGIN IMMEDIATE;
+DELETE FROM task_steps WHERE task_id=${TID} AND created_at < strftime('%Y-%m-%dT%H:%M:%SZ','now', '-${DAYS} days');
+INSERT INTO task_steps (task_id, step_index, step_type, tool_name, summary, detail, tokens_used, duration_ms, status)
+VALUES (${TID}, 0, 'compact', 'archival', 'Compacted ${TOTAL_STEPS} steps (${DAYS}d+ old)', 'First: ${FIRST} | Last: ${LAST}', ${TOTAL_TOKENS}, ${TOTAL_DURATION}, 'completed');
+COMMIT;
+SQL
 
     COMPACTED=$((COMPACTED + 1))
 done
@@ -67,7 +68,12 @@ echo "Compacted ${COMPACTED} tasks (${STALE_COUNT} steps archived)."
 # Also compact cron_outcomes if they exist and are old
 CRON_STALE=$(sqlite3 "$OPS_DB" "SELECT COUNT(*) FROM cron_outcomes WHERE ran_at < strftime('%Y-%m-%dT%H:%M:%SZ','now', '-${DAYS} days')" 2>/dev/null || echo 0)
 if [ "$CRON_STALE" -gt 0 ]; then
-    sqlite3 "$OPS_DB" "DELETE FROM cron_outcomes WHERE ran_at < strftime('%Y-%m-%dT%H:%M:%SZ','now', '-${DAYS} days')"
+    sqlite3 -bail "$OPS_DB" <<SQL
+.timeout 10000
+BEGIN IMMEDIATE;
+DELETE FROM cron_outcomes WHERE ran_at < strftime('%Y-%m-%dT%H:%M:%SZ','now', '-${DAYS} days');
+COMMIT;
+SQL
     echo "Cleaned ${CRON_STALE} old cron_outcomes."
 fi
 
