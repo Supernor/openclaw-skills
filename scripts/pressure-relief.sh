@@ -109,12 +109,12 @@ elif [ "$TIER" -ge 1 ]; then
   fi
 
   # Unload any Ollama models sitting in RAM
-  LOADED_MODELS=$(ollama ps 2>/dev/null | tail -n +2 | awk '{print $1}')
+  LOADED_MODELS=$(OLLAMA_HOST=172.17.0.1:11434 ollama ps 2>/dev/null | tail -n +2 | awk '{print $1}')
   if [ -n "$LOADED_MODELS" ]; then
     act "Unloading Ollama models: $LOADED_MODELS"
     if [ "$DRY_RUN" != "--dry-run" ]; then
       echo "$LOADED_MODELS" | while read -r model; do
-        ollama stop "$model" 2>/dev/null
+        OLLAMA_HOST=172.17.0.1:11434 ollama stop "$model" 2>/dev/null
       done
     fi
     FREED_DESC="${FREED_DESC}ollama "

@@ -568,7 +568,7 @@ if [ -f "$PRESSURE_FLAG" ] && [ "$MEM_AVAIL_MB" -gt 1000 ] && [ "$LOAD_1M" -le "
 fi
 
 # Check 6: Ollama (embedding service)
-if ! curl -s http://localhost:11434/api/tags >/dev/null 2>&1; then
+if ! curl -s http://172.17.0.1:11434/api/tags >/dev/null 2>&1; then
   ALERTS="${ALERTS}Ollama is DOWN (embeddings broken). "
   log "ALERT: Ollama down"
 fi

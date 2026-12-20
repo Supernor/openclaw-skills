@@ -216,8 +216,8 @@ else
 fi
 
 # Ollama
-if curl -s --max-time 3 http://localhost:11434/api/tags >/dev/null 2>&1; then
-  OLLAMA_MODELS=$(curl -s --max-time 3 http://localhost:11434/api/tags 2>/dev/null | python3 -c "import sys,json; print(len(json.load(sys.stdin).get('models',[])))" 2>/dev/null || echo "?")
+if curl -s --max-time 3 http://172.17.0.1:11434/api/tags >/dev/null 2>&1; then
+  OLLAMA_MODELS=$(curl -s --max-time 3 http://172.17.0.1:11434/api/tags 2>/dev/null | python3 -c "import sys,json; print(len(json.load(sys.stdin).get('models',[])))" 2>/dev/null || echo "?")
   echo "  Ollama: OK ($OLLAMA_MODELS models)"
 else
   issue "Ollama is NOT responding" "Service down or port conflict" "systemctl restart ollama"
